@@ -10,19 +10,25 @@ import SwiftUI
 final class MyWarehouseAssembly {
     static func assemble(
         appCoordinator: AppCoordinatorProtocol,
-        warehouseService: WarehouseServiceProtocol = AppServices.warehouseService()
+        warehouseService: WarehouseServiceProtocol = AppServices.warehouseService(),
+        organizationsService: OrganizationsServiceProtocol = AppServices.organizationsService(),
+        activeOrgStorage: ActiveOrganizationStorageProtocol = AppServices.activeOrganizationStorage
     ) -> some View {
         let presenter = MyWarehousePresenter()
-        let interactor = MyWarehouseInteractor(warehouseService: warehouseService)
+        let interactor = MyWarehouseInteractor(
+            warehouseService: warehouseService,
+            organizationsService: organizationsService,
+            activeOrgStorage: activeOrgStorage
+        )
         let router = MyWarehouseRouter(
             appCoordinator: appCoordinator,
             warehouseService: warehouseService
         )
-        
+
         presenter.interactor = interactor
         presenter.router = router
         interactor.presenter = presenter
-        
+
         return MyWarehouseView(presenter: presenter)
             .onAppear {
                 presenter.viewDidLoad()
