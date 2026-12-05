@@ -1,6 +1,6 @@
 module github.com/Kleshny77/cstatiWarehouse/backend
 
-go 1.26.0
+go 1.26.11
 
 require (
 	github.com/MicahParks/keyfunc/v3 v3.8.0
