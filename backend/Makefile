@@ -2,6 +2,8 @@ SHELL := /bin/bash
 
 ENV_FILE ?= .env
 include $(ENV_FILE)
+# Keep dollar signs in the email literal when GNU Make exports it to Bash.
+override SEED_USER_EMAIL := $(value SEED_USER_EMAIL)
 export
 
 .PHONY: help tidy run test test-integration vet up up-all down logs psql migrate-up migrate-down migrate-status docker-build docker-up docker-down docker-logs seed-warehouse seed-cstati-party reset-dev-data
@@ -21,8 +23,8 @@ help:
 	@echo "make docker-build   — пересобрать образ backend"
 	@echo "make docker-up      — поднять backend+postgres через docker compose up --build"
 	@echo "make docker-logs    — логи backend"
-	@echo "make seed-warehouse — залить тестовые позиции склада в личную организацию 144159993+Kleshny77@users.noreply.github.com"
-	@echo "make seed-cstati-party — залить позиции в организацию «cstati» (144159993+Kleshny77@users.noreply.github.com)"
+	@echo "make seed-warehouse SEED_USER_EMAIL=... — добавить тестовые позиции в личную организацию"
+	@echo "make seed-cstati-party SEED_USER_EMAIL=... — добавить тестовые позиции в организацию «cstati»"
 	@echo "make reset-dev-data — удалить всех пользователей и связанные данные (dev, схему не трогает)"
 	@echo "make vet            — go vet ./..."
 	@echo "make tidy           — go mod tidy"
@@ -75,11 +77,11 @@ docker-up:
 docker-logs:
 	docker compose logs -f backend
 
-seed-warehouse:
-	cat scripts/seed_dev_warehouse.sql | docker compose exec -T postgres psql -U cstati -d cstatiwarehouse
-
-seed-cstati-party:
-	cat scripts/seed_cstati_org_party.sql | docker compose exec -T postgres psql -U cstati -d cstatiwarehouse
+seed-warehouse: seed_script := scripts/seed_dev_warehouse.sql
+seed-cstati-party: seed_script := scripts/seed_cstati_org_party.sql
+seed-warehouse seed-cstati-party:
+	docker compose exec -T postgres psql -X -U cstati -d cstatiwarehouse \
+		-v "seed_user_email=$${SEED_USER_EMAIL:?Set SEED_USER_EMAIL to an existing local account email}" < "$(seed_script)"
 
 reset-dev-data:
 	@if command -v psql >/dev/null 2>&1; then \
