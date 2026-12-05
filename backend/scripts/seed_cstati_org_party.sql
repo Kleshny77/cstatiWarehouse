@@ -1,12 +1,16 @@
 -- Сидер склада организации «cstati» (тусовки в лофтах: бар, свет, звук, танцпол).
--- Привязка к аккаунту samsonovartem00@gmail.com (held_by = этот пользователь).
+-- Привязывает позиции к выбранному участнику организации.
 -- Идемпотентно: фиксированные UUID + ON CONFLICT (id) DO NOTHING.
 --
--- Запуск из каталога backend:
---   cat scripts/seed_cstati_org_party.sql | docker compose exec -T postgres psql -U cstati -d cstatiwarehouse
--- или: make seed-cstati-party
+-- Запуск из каталога backend с локальной Compose-базой:
+--   SEED_USER_EMAIL='dev@example.test' make seed-cstati-party
 
 \set ON_ERROR_STOP on
+
+BEGIN;
+
+-- psql quotes the literal outside the DO block and keeps it out of query output.
+SELECT set_config('cstati.seed_user_email', :'seed_user_email', true) IS NOT NULL AS seed_email_configured \gset
 
 DO $$
 BEGIN
@@ -15,15 +19,13 @@ BEGIN
           FROM users u
           JOIN organization_members om ON om.user_id = u.id
           JOIN organizations o ON o.id = om.organization_id
-         WHERE u.email = 'samsonovartem00@gmail.com'
+         WHERE u.email = current_setting('cstati.seed_user_email')
            AND o.is_personal = FALSE
            AND lower(trim(o.name)) = 'cstati'
     ) THEN
-        RAISE EXCEPTION 'Нужна не-личная организация с именем «cstati» и участник samsonovartem00@gmail.com';
+        RAISE EXCEPTION 'Нужна общая организация «cstati» с участником из SEED_USER_EMAIL';
     END IF;
 END $$;
-
-BEGIN;
 
 -- Корни с вариантами (напитки в литрах).
 WITH ctx AS (
@@ -31,7 +33,7 @@ WITH ctx AS (
       FROM users u
       JOIN organization_members om ON om.user_id = u.id
       JOIN organizations o ON o.id = om.organization_id
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
        AND o.is_personal = FALSE
        AND lower(trim(o.name)) = 'cstati'
      LIMIT 1
@@ -72,7 +74,7 @@ WITH ctx AS (
       FROM users u
       JOIN organization_members om ON om.user_id = u.id
       JOIN organizations o ON o.id = om.organization_id
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
        AND o.is_personal = FALSE
        AND lower(trim(o.name)) = 'cstati'
      LIMIT 1
@@ -129,7 +131,7 @@ WITH ctx AS (
       FROM users u
       JOIN organization_members om ON om.user_id = u.id
       JOIN organizations o ON o.id = om.organization_id
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
        AND o.is_personal = FALSE
        AND lower(trim(o.name)) = 'cstati'
      LIMIT 1
@@ -336,7 +338,7 @@ SELECT l.id, ctx.org_id, ctx.user_id, l.name, l.description, l.category_name,
       FROM users u
       JOIN organization_members om ON om.user_id = u.id
       JOIN organizations o ON o.id = om.organization_id
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
        AND o.is_personal = FALSE
        AND lower(trim(o.name)) = 'cstati'
      LIMIT 1

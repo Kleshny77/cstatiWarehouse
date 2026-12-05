@@ -1,17 +1,18 @@
 -- Сидер тестовых данных склада с вложенностью (parent_item_id + варианты).
--- Привязывает позиции к личной организации samsonovartem00@gmail.com.
+-- Привязывает позиции к личной организации выбранной локальной учётной записи.
 -- Есть группа «Сок тест · один литраж»: две подпозиции с одним литражем упаковки (1 л) и одинаковой подписью,
 -- но разными сроками годности — чтобы проверить различение строк в стаке.
 -- Идемпотентно: фикс UUID + ON CONFLICT (id) DO NOTHING.
 --
--- Запуск:
---   make seed-warehouse
--- или:
---   cat backend/scripts/seed_dev_warehouse.sql \
---     | docker compose -f backend/docker-compose.yml exec -T postgres \
---         psql -U cstati -d cstatiwarehouse
+-- Запуск из каталога backend с локальной Compose-базой:
+--   SEED_USER_EMAIL='dev@example.test' make seed-warehouse
 
 \set ON_ERROR_STOP on
+
+BEGIN;
+
+-- psql quotes the literal outside the DO block and keeps it out of query output.
+SELECT set_config('cstati.seed_user_email', :'seed_user_email', true) IS NOT NULL AS seed_email_configured \gset
 
 -- Проверка контекста: юзер и его личная организация должны существовать.
 DO $$
@@ -20,13 +21,11 @@ BEGIN
         SELECT 1
           FROM users u
           JOIN organizations o ON o.owner_id = u.id AND o.is_personal = TRUE
-         WHERE u.email = 'samsonovartem00@gmail.com'
+         WHERE u.email = current_setting('cstati.seed_user_email')
     ) THEN
-        RAISE EXCEPTION 'Не найден пользователь samsonovartem00@gmail.com или его личная организация';
+        RAISE EXCEPTION 'Не найдена личная организация учётной записи из SEED_USER_EMAIL';
     END IF;
 END $$;
-
-BEGIN;
 
 -- 1) Корневые позиции (5 штук) с вариантами.
 -- У корня с вариантами quantity=0, measure_unit='piece' — UI агрегирует литры по детям.
@@ -34,7 +33,7 @@ WITH ctx AS (
     SELECT u.id AS user_id, o.id AS org_id
       FROM users u
       JOIN organizations o ON o.owner_id = u.id AND o.is_personal = TRUE
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
 ),
 roots(id, name, description, category_name, created_at) AS (
     VALUES
@@ -60,7 +59,7 @@ WITH ctx AS (
     SELECT u.id AS user_id, o.id AS org_id
       FROM users u
       JOIN organizations o ON o.owner_id = u.id AND o.is_personal = TRUE
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
 ),
 variants(id, parent_id, name, variant_label, volume_per_unit, quantity, expires_in_days, created_in_days_ago) AS (
     VALUES
@@ -98,7 +97,7 @@ WITH ctx AS (
     SELECT u.id AS user_id, o.id AS org_id
       FROM users u
       JOIN organizations o ON o.owner_id = u.id AND o.is_personal = TRUE
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
 ),
 leaves(id, name, description, category_name, quantity, measure_unit, expires_in_days, created_in_days_ago) AS (
     VALUES
@@ -131,7 +130,7 @@ WITH ctx AS (
     SELECT u.id AS user_id, o.id AS org_id
       FROM users u
       JOIN organizations o ON o.owner_id = u.id AND o.is_personal = TRUE
-     WHERE u.email = 'samsonovartem00@gmail.com'
+     WHERE u.email = :'seed_user_email'
 )
 INSERT INTO items (
     id, organization_id, held_by_user_id, name, description, category_name,

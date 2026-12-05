@@ -43,6 +43,15 @@ curl -fsS http://127.0.0.1:8080/healthz
 
 A response of `{"status":"ok"}` confirms that the server is responding. Open the [Xcode project](ios/cstatiWarehouse.xcodeproj), choose the **cstatiWarehouse** scheme, then set `BACKEND_URL=http://127.0.0.1:8080` under **Edit Scheme → Run → Arguments → Environment Variables**. Run the app in the simulator, then create a test organization and inventory items. Email registration is sufficient for this scenario. When testing on an iPhone, set both URLs to a server address the phone can reach.
 
+### Sample warehouse inventory
+
+After running the migrations, run these commands from `backend` with the address of an existing local account. `seed-warehouse` creates items in that account's personal warehouse. `seed-cstati-party` requires the account to belong to the shared organization named `cstati`.
+
+```bash
+SEED_USER_EMAIL='dev@example.test' make seed-warehouse
+SEED_USER_EMAIL='dev@example.test' make seed-cstati-party
+```
+
 ## Tests
 
 From the `backend` directory, run `make test` for the Go tests. The `make test-integration` command requires a running PostgreSQL instance from the local setup. In Xcode, **Product → Test** runs the [unit tests](ios/cstatiWarehouseTests) and [UI tests](ios/cstatiWarehouseUITests).

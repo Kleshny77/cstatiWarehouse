@@ -43,6 +43,15 @@ curl -fsS http://127.0.0.1:8080/healthz
 
 Ответ `{"status":"ok"}` подтверждает, что сервер отвечает. Открой [проект Xcode](ios/cstatiWarehouse.xcodeproj), выбери схему **cstatiWarehouse** и в **Edit Scheme → Run → Arguments → Environment Variables** задай `BACKEND_URL=http://127.0.0.1:8080`. Запусти приложение на симуляторе и создай тестовую организацию и позиции. Для этого сценария достаточно регистрации по email. Для запуска с iPhone оба адреса должны указывать на доступный телефону адрес сервера.
 
+### Тестовые позиции склада
+
+После миграций выполни команды из `backend` и укажи адрес существующей учётной записи в локальной базе. `seed-warehouse` создаёт позиции в её личном складе, а `seed-cstati-party` требует её членства в общей организации «cstati».
+
+```bash
+SEED_USER_EMAIL='dev@example.test' make seed-warehouse
+SEED_USER_EMAIL='dev@example.test' make seed-cstati-party
+```
+
 ## Проверки
 
 Из каталога `backend` команда `make test` запускает тесты Go. Для `make test-integration` нужен работающий PostgreSQL из локального окружения. В Xcode **Product → Test** запускает [модульные](ios/cstatiWarehouseTests) и [UI-тесты](ios/cstatiWarehouseUITests).
