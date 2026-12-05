@@ -8,13 +8,14 @@
 import Testing
 @testable import cstatiWarehouse
 import Foundation
+import XCTest
 
 @Suite("LoginInteractor.loginWithTelegram")
 @MainActor
 struct LoginInteractorTelegramTests {
     
     @Test
-    func happyPath_savesSessionAndNotifiesSuccess() async {
+    func happyPath_savesSessionAndNotifiesSuccess() async throws {
         let output = SpyOutput()
         let storage = SpySessionStorage()
         let authService = SpyAuthService(telegramResult: .success(LoginResponse(
@@ -34,7 +35,7 @@ struct LoginInteractorTelegramTests {
         sut.presenter = output
         
         sut.loginWithTelegram()
-        await waitForCallbacks()
+        try await waitForCallback(from: sut, output: output)
         
         #expect(authService.lastTelegramIdToken == "any-token")
         #expect(storage.savedUser?.name == "Иван")
@@ -46,7 +47,7 @@ struct LoginInteractorTelegramTests {
     }
     
     @Test
-    func cancellation_doesNotCallAuthServiceAndReportsCancellation() async {
+    func cancellation_doesNotCallAuthServiceAndReportsCancellation() async throws {
         let output = SpyOutput()
         let storage = SpySessionStorage()
         let authService = SpyAuthService(telegramResult: .success(LoginResponse(
@@ -63,7 +64,7 @@ struct LoginInteractorTelegramTests {
         sut.presenter = output
         
         sut.loginWithTelegram()
-        await waitForCallbacks()
+        try await waitForCallback(from: sut, output: output)
         
         #expect(authService.lastTelegramIdToken == nil)
         #expect(storage.savedUser == nil)
@@ -73,7 +74,7 @@ struct LoginInteractorTelegramTests {
     }
     
     @Test
-    func notConfigured_reportsFailure() async {
+    func notConfigured_reportsFailure() async throws {
         let output = SpyOutput()
         let storage = SpySessionStorage()
         let authService = SpyAuthService(telegramResult: .success(LoginResponse(
@@ -90,7 +91,7 @@ struct LoginInteractorTelegramTests {
         sut.presenter = output
         
         sut.loginWithTelegram()
-        await waitForCallbacks()
+        try await waitForCallback(from: sut, output: output)
         
         #expect(output.successes == 0)
         #expect(output.cancellations == 0)
@@ -99,7 +100,7 @@ struct LoginInteractorTelegramTests {
     }
     
     @Test
-    func backendFailure_reportsFailureAndDoesNotSaveSession() async {
+    func backendFailure_reportsFailureAndDoesNotSaveSession() async throws {
         let output = SpyOutput()
         let storage = SpySessionStorage()
         let authService = SpyAuthService(telegramResult: .failure(.serverError("5xx")))
@@ -115,7 +116,7 @@ struct LoginInteractorTelegramTests {
         sut.presenter = output
         
         sut.loginWithTelegram()
-        await waitForCallbacks()
+        try await waitForCallback(from: sut, output: output)
         
         #expect(authService.lastTelegramIdToken == "token")
         #expect(storage.savedUser == nil)
@@ -124,27 +125,33 @@ struct LoginInteractorTelegramTests {
     }
     
     
-    private func waitForCallbacks() async {
-        try? await Task.sleep(nanoseconds: 600_000_000)
+    private func waitForCallback(from interactor: LoginInteractor, output: SpyOutput) async throws {
+        defer { withExtendedLifetime(interactor) {} }
+        let result = await XCTWaiter.fulfillment(of: [output.callback], timeout: 10)
+        try #require(result == .completed, "Expected the presenter to receive a Telegram login result")
     }
 }
 
 
 private final class SpyOutput: LoginInteractorOutputProtocol {
+    let callback = XCTestExpectation(description: "Telegram login result")
     var successes: Int = 0
     var failures: [String] = []
     var cancellations: Int = 0
     
     func loginSuccess() {
         successes += 1
+        callback.fulfill()
     }
     
     func loginFailure(error: String) {
         failures.append(error)
+        callback.fulfill()
     }
     
     func telegramLoginCancelled() {
         cancellations += 1
+        callback.fulfill()
     }
 
     func oauthLoginDismissed() {}
